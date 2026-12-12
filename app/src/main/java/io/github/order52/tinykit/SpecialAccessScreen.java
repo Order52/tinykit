@@ -151,12 +151,47 @@ final class SpecialAccessScreen {
         for (String[] s : SPECIAL) {
             if (s[0].equals("MANAGE_EXTERNAL_STORAGE") && Build.VERSION.SDK_INT < 30) continue;
             tk.row(list, s[1], s[2], tk.arrow(), () -> tk.openPicker(s[1], s[2] + " Checked apps have it.", true,
-                    () -> tk.packages(Shell.run("appops query-op " + s[0] + " allow").out),
-                    (pkg, on) -> tk.error(Shell.run("appops set " + Shell.quote(pkg) + " " + s[0]
-                            + (on ? " allow" : " default"))),
+                    () -> granted(s[0], s[3]),
+                    (pkg, on) -> tk.error(Shell.run(change(pkg, s[0], on))),
                     () -> requesting(s[3]), false, true), true);
         }
         tk.push("Special access", tk.scroll(list));
+    }
+
+    /** Android keeps these for the whole app, so the per-package list from {@code appops query-op} can miss them. */
+    private static boolean wholeApp(String op) {
+        return op.equals("WRITE_SETTINGS") || op.equals("MANAGE_EXTERNAL_STORAGE");
+    }
+
+    /** Apps that have {@code op} allowed. Call off the main thread. */
+    Set<String> granted(String op, String permission) {
+        Set<String> set = MainActivity.packages(Shell.run("appops query-op " + op + " allow").out);
+        if (!wholeApp(op)) return set;
+        StringBuilder cmd = new StringBuilder();
+        for (String pkg : requesting(permission)) {
+            cmd.append("echo '#").append(pkg).append("'; appops get ").append(Shell.quote(pkg)).append(' ').append(op).append("; ");
+        }
+        set.addAll(allowing(Shell.run(cmd.toString()).out, op));
+        return set;
+    }
+
+    /** The shell command that allows or resets {@code op}: for the whole app too, where Android keeps it that way. */
+    static String change(String pkg, String op, boolean on) {
+        String mode = on ? " allow" : " default";
+        String q = Shell.quote(pkg);
+        return (wholeApp(op) ? "appops set --uid " + q + " " + op + mode + "; " : "") + "appops set " + q + " " + op + mode;
+    }
+
+    /** Apps with {@code op} allowed, from "#package" lines each followed by that app's {@code appops get} output. */
+    static Set<String> allowing(String out, String op) {
+        Set<String> set = new HashSet<>();
+        String pkg = null;
+        for (String line : out.split("\n")) {
+            line = line.trim();
+            if (line.startsWith("#")) pkg = line.substring(1);
+            else if (pkg != null && line.replaceFirst("^[Uu]id mode: ", "").startsWith(op + ": allow")) set.add(pkg);
+        }
+        return set;
     }
 
     /** Apps that list {@code permission} in their manifest. Call off the main thread. */

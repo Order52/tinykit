@@ -51,6 +51,8 @@ available in English, Spanish, Brazilian Portuguese and Russian.
 
 ## What's new
 
+- **Special access lists work on Android 17.** Modify system settings and All files access now show the apps
+  that have them, and switching them on or off sets the whole-app state too.
 - **Widget style has a live preview.** Pick the widget's colors and background in a panel that shows the
   widget as you choose, then tap OK.
 - **Check for updates works on shared connections.** It no longer fails with "Couldn't reach GitHub"

@@ -1,0 +1,1 @@
+• Fixed: Special access lists for Modify system settings and All files access now also read whole-app access (#24).
